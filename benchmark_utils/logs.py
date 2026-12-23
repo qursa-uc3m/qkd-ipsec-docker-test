@@ -41,7 +41,7 @@ def log_versions(orchestrator, output_dir):
         container_tools = {
             "python3 --version": "python_version",
             "tshark --version": "tshark_version",
-            "/usr/libexec/ipsec/charon --version": "strongswan_version",
+            "swanctl --version": "strongswan_version",
             "openssl version": "openssl_version",
         }
 
@@ -59,7 +59,7 @@ def log_versions(orchestrator, output_dir):
         versions["container_tools"]["error"] = f"Could not access containers: {str(e)}"
 
     # Host tools
-    host_tools = ["docker --version", "docker-compose --version", "git --version"]
+    host_tools = ["docker --version", "docker compose version", "git --version"]
     for cmd in host_tools:
         tool_name = cmd.split()[0] + "_version"
         try:

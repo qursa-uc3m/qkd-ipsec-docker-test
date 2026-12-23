@@ -3,9 +3,7 @@
 # Docker environment configuration
 docker:
   build:
-    strongswan_version: "6.0.0beta6"
-    build_qkd_etsi: true
-    build_qkd_kem: true
+    profile: modern  # modern or legacy
     build: true
     use_cache: false
 

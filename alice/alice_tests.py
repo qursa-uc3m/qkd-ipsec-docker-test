@@ -81,9 +81,9 @@ def load_proposals(config_path, args, log_message=None):
     default_proposals = [
         "aes128-sha256-ecp256",
         "aes128-sha256-x25519",
-        "aes128-sha256-kyber1",
+        "aes128-sha256-mlkem512",
         "aes128-sha256-qkd",
-        "aes128-sha256-qkd_kyber1",
+        "aes128-sha256-qkd_mlkem1",
     ]
     default_iterations = 3
 

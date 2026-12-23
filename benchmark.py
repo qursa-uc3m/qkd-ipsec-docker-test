@@ -392,12 +392,12 @@ class QKDTestOrchestrator:
     def _start_or_build_containers(self):
         """Try to start containers or build them if needed."""
         try:
-            # Try docker-compose up to start existing containers
+            # Try docker compose up to start existing containers
             compose_file = self.config["docker"]["compose_file"]
             env = self._get_docker_env()
 
-            print("Running docker-compose up to see if containers can be started...")
-            up_cmd = ["docker-compose", "-f", compose_file, "up", "-d"]
+            print("Running docker compose up to see if containers can be started...")
+            up_cmd = ["docker", "compose", "-f", compose_file, "up", "-d"]
             self._run_docker_command(up_cmd, env=env)
             print("Containers started. Waiting for them to initialize...")
             time.sleep(5)
@@ -407,7 +407,7 @@ class QKDTestOrchestrator:
             if status == "running":
                 return True
 
-            print("Containers not running after docker-compose up. Trying to build...")
+            print("Containers not running after docker compose up. Trying to build...")
             # Try building and starting containers
             build_success = self.setup_environment(build_only=False, detached=True)
             if not build_success:
@@ -438,7 +438,7 @@ class QKDTestOrchestrator:
         print(f"  QKD_BACKEND={self.config['docker']['qkd']['backend']} \\")
         if self.config["docker"]["qkd"]["account_id"]:
             print(f"  ACCOUNT_ID={self.config['docker']['qkd']['account_id']} \\")
-        print(f"  docker-compose -f {self.config['docker']['compose_file']} up -d")
+        print(f"  docker compose -f {self.config['docker']['compose_file']} up -d")
 
         print("\nThen run this script again after containers are running.")
 
@@ -451,13 +451,7 @@ class QKDTestOrchestrator:
                 "initiation_mode", "client"
             ),
             "ACCOUNT_ID": self.config["docker"]["qkd"]["account_id"],
-            "STRONGSWAN_VERSION": self.config["docker"]["build"]["strongswan_version"],
-            "BUILD_QKD_ETSI": str(
-                self.config["docker"]["build"]["build_qkd_etsi"]
-            ).lower(),
-            "BUILD_QKD_KEM": str(
-                self.config["docker"]["build"]["build_qkd_kem"]
-            ).lower(),
+            "PROFILE": self.config["docker"]["build"].get("profile", "modern"),
         }
 
     def setup_environment(self, build_only=False, detached=True):
@@ -488,9 +482,9 @@ class QKDTestOrchestrator:
         """Clean up existing containers."""
         print("Cleaning up existing containers...")
         try:
-            # Using docker-compose down with volumes to ensure clean state
+            # Using docker compose down with volumes to ensure clean state
             cleanup_cmd = [
-                "docker-compose",
+                "docker", "compose",
                 "-f",
                 compose_file,
                 "down",
@@ -507,9 +501,7 @@ class QKDTestOrchestrator:
         qkd_backend = self.config["docker"]["qkd"]["backend"]
         initiation_mode = self.config["docker"]["qkd"].get("initiation_mode", "client")
         account_id = self.config["docker"]["qkd"]["account_id"]
-        strongswan_version = self.config["docker"]["build"]["strongswan_version"]
-        build_qkd_etsi = self.config["docker"]["build"]["build_qkd_etsi"]
-        build_qkd_kem = self.config["docker"]["build"]["build_qkd_kem"]
+        profile = self.config["docker"]["build"].get("profile", "modern")
 
         print("Building with configuration:")
         print(f"  - ETSI API Version: {etsi_version}")
@@ -518,9 +510,7 @@ class QKDTestOrchestrator:
         )
         print(f"  - QKD Backend: {qkd_service}")
         print(f"  - QKD Initiation Mode: {initiation_mode}")
-        print(f"  - StrongSwan Version: {strongswan_version}")
-        print(f"  - Build QKD ETSI API: {build_qkd_etsi}")
-        print(f"  - Build QKD-KEM Provider: {build_qkd_kem}")
+        print(f"  - Profile: {profile}")
         print(f"  - Alice IP: {self.alice_ip}")
         print(f"  - Bob IP: {self.bob_ip}")
         print("")
@@ -528,7 +518,7 @@ class QKDTestOrchestrator:
     def _build_containers(self, compose_file, env):
         """Build Docker containers."""
         print("Building containers...")
-        build_cmd = ["docker-compose", "-f", compose_file, "build"]
+        build_cmd = ["docker", "compose", "-f", compose_file, "build"]
         if not self.use_cache:
             build_cmd.append("--no-cache")
 
@@ -543,7 +533,7 @@ class QKDTestOrchestrator:
         """Start Docker containers."""
         print("Starting containers in detached mode...")
         # Always force detached mode for container startup
-        up_cmd = ["docker-compose", "-f", compose_file, "up", "-d"]
+        up_cmd = ["docker", "compose", "-f", compose_file, "up", "-d"]
 
         try:
             self._run_docker_command(up_cmd, env=env)
@@ -558,7 +548,7 @@ class QKDTestOrchestrator:
 
     def _verify_containers_running(self, compose_file, env):
         """Verify that containers are running."""
-        ps_cmd = ["docker-compose", "-f", compose_file, "ps"]
+        ps_cmd = ["docker", "compose", "-f", compose_file, "ps"]
         result = self._run_docker_command(ps_cmd, env=env, capture_output=True)
 
         # Actually check the output for container status
@@ -1003,7 +993,7 @@ class QKDTestOrchestrator:
             if response in ("y", "yes"):
                 print("Stopping containers...")
                 compose_file = self.config["docker"]["compose_file"]
-                self._run_docker_command(["docker-compose", "-f", compose_file, "down"])
+                self._run_docker_command(["docker", "compose", "-f", compose_file, "down"])
                 print("Containers stopped.")
                 break
             elif response in ("n", "no"):

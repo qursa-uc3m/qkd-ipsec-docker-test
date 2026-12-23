@@ -76,9 +76,9 @@ def load_proposals():
         proposals = [
             "aes128-sha256-ecp256",
             "aes128-sha256-x25519",
-            "aes128-sha256-kyber1",
+            "aes128-sha256-mlkem512",
             "aes128-sha256-qkd",
-            "aes128-sha256-qkd_kyber1",
+            "aes128-sha256-qkd_mlkem1",
         ]
         esp_proposals = proposals.copy()
         return proposals, esp_proposals
