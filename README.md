@@ -41,60 +41,19 @@ tests/tunnel.sh qkd-004
 
 ## Setup
 
-### Setting up QKD Certificates
+### Certificates for the benchmark
 
-To configure certificates for QKD node communication:
-
-1. Create a `qkd_certs` folder in the root directory of the project.
-
-2. For QuKayDee backend:
-
-   - Download the server CA certificate from QuKayDee (named `account-<your_account_id>-server-ca-qukaydee-com.crt`)
-   - Create/obtain SAE certificates:
-      - `sae-1.crt` and `sae-1.key` for the master node
-      - `sae-2.crt` and `sae-2.key` for the slave node
-      - Place all certificates in the `qkd_certs` folder
-
-3. Set required environment variables:
-
-   ```bash
-   export QKD_BACKEND=qukaydee
-   export ACCOUNT_ID=<your_account_id>
-   ```
-
-The environment script will automatically configure paths to certificates when containers start.
-
-The certificates are required for mutual authentication between your application and the QKD nodes. Follow the instructions in the [QuKayDee documentation](https://qukaydee.com/pages/getting_started) to generate the proper certificates and don't forget to upload your client's root certificate to their platform.
-
-Other QKD backends like `cerberis-xgr` work analogously, although some variables like `ACCOUNT_ID` may not be necessary depending on the backend. The setup script will configure the appropriate environment variables based on the selected backend.
-
-### Certificate Generation and Environment Preparation
-
-Before deploying the testing environment, generate the required certificates (run outside Docker):
+Generate test credentials for Alice and Bob on the host.
 
 ```bash
 ./scripts/gen_certs.sh
 ```
 
-### Selecting the ETSI API Version
-
-The QKD integration supports two different ETSI API specifications:
-
-- **ETSI 014** (default): REST-based key delivery API
-- **ETSI 004**: Application Interface for traditional QKD systems
-
-To select which API version to use:
-
-1. Set the `ETSI_API_VERSION` environment variable:
-
-   ```bash
-   # For ETSI 004
-   export ETSI_API_VERSION=004
-   
-   # For ETSI 014 (default)
-   export ETSI_API_VERSION=014
-   # Or don't set it to use the default
-   ```
+For QuKayDee, put `account-<your_account_id>-server-ca-qukaydee-com.crt`,
+`sae-1.crt`, `sae-1.key`, `sae-2.crt` and `sae-2.key` in
+`qkd_certs/etsi014`. Register the client CA with
+[QuKayDee](https://qukaydee.com/pages/getting_started).
+Compose mounts the certificates at runtime.
 
 ### Using ETSI 004 with QUBIP
 
@@ -103,7 +62,7 @@ Run `./scripts/start_etsi004.sh` to prepare certificates and fetch
 The Compose file starts both key servers and key generators.
 
 ```bash
-docker compose -f docker-compose.004.yml up --build -d
+ETSI_API_VERSION=004 QKD_BACKEND=python_client docker compose -f docker-compose.004.yml up --build -d
 ```
 
 ### ETSI 014 with QuKayDee

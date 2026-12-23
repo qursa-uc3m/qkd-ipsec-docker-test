@@ -27,10 +27,16 @@ def main():
             "plugin_name": "openssl"
         },
         {
-            "file": "src/libstrongswan/plugins/oqs/oqs_kem.c",
-            "struct": "private_oqs_kem_t",
+            "file": "src/libstrongswan/plugins/openssl/openssl_kem.c",
+            "struct": "private_key_exchange_t",
+            "timing_member": "group",
+            "plugin_name": "openssl"
+        },
+        {
+            "file": "src/libstrongswan/plugins/ml/ml_kem.c",
+            "struct": "private_key_exchange_t",
             "timing_member": "method",
-            "plugin_name": "oqs"
+            "plugin_name": "ml"
         }
     ]
     
@@ -76,7 +82,10 @@ def install_timing_hooks(file_path, plugin, timing_log_file):
         modified_content = add_log_time_call(modified_content)
     
     # 5. Add initialization in create function
-    modified_content = add_initialization(modified_content, os.path.basename(file_path))
+    modified_content = modified_content.replace(
+        "return &this->public;",
+        "gettimeofday(&this->create_time, NULL);\n\treturn &this->public;",
+    )
     
     # Write the modified content back to the file if changes were made
     if modified_content != content:
@@ -85,7 +94,7 @@ def install_timing_hooks(file_path, plugin, timing_log_file):
 
 def add_includes(content):
     """Add necessary includes at the beginning of the file"""
-    first_include = re.search(r'#include\s+<[^>]+>', content)
+    first_include = re.search(r'#include\s+[<"][^>"]+[>"]', content)
     if first_include:
         new_includes = "\n#include <time.h>   /* For timing measurements */\n#include <stdio.h>  /* For file operations */\n#include <sys/time.h> /* For microsecond precision */"
         return content[:first_include.end()] + new_includes + content[first_include.end():]
@@ -150,36 +159,12 @@ def add_log_time_call(content):
         return content.replace(match.group(0), modified)
     return content
 
-def add_initialization(content, filename):
-    """Add initialization code to the create function"""
-    # First, remove any misplaced initialization
-    content = re.sub(r'gettimeofday\(&this->create_time, NULL\);(\s+return NULL;)', r'\1', content)
-    
-    # Different handling based on file type
-    if "oqs_kem.c" in filename:
-        # For OQS, add after memset
-        if "memset(this->shared_secret" in content:
-            pattern = r'(memset\(this->shared_secret.*?;)'
-            replacement = r'\1\n\t/* Record creation time */\n\tgettimeofday(&this->create_time, NULL);'
-            content = re.sub(pattern, replacement, content)
-    else:
-        # For other plugins, add before main return statement
-        pattern = r'(return &this->public;)'
-        replacement = r'\tgettimeofday(&this->create_time, NULL);\n\t\1'
-        content = re.sub(pattern, replacement, content)
-    
-    # Fix any indentation issues
-    content = re.sub(r'(^|\s)tgettimeofday', r'\1\tgettimeofday', content, flags=re.MULTILINE)
-    content = re.sub(r'\\tgettimeofday', r'\tgettimeofday', content)
-    
-    return content
-
 def create_log_file(file_path):
     """Create the timing log file if it doesn't exist"""
     if not os.path.exists(file_path):
         with open(file_path, 'w') as f:
             f.write("method,create_time_sec,create_time_usec,destroy_time_sec,destroy_time_usec\n")
-        os.chmod(file_path, 0o666)
+        os.chmod(file_path, 0o600)
         print(f"Created timing log file: {file_path}")
     else:
         print(f"Timing log file already exists: {file_path}")
