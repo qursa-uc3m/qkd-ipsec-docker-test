@@ -4,35 +4,40 @@ This repository contains a testing environment for StrongSwan with [our QKD plug
 
 The testing environment is derived from the [strongX509/docker](https://github.com/strongX509/docker) project and modified to support our QKD integration testing.
 
-## Setting the QKD Plugin
+## Test a tunnel locally
 
-The [qursa-uc3m/qkd-plugins-strongswan](https://github.com/qursa-uc3m/qkd-plugins-strongswan) plugins include two plugins:
-
-- **QKD Plugin**: Implements bare QKD integration.
-- **QKD-KEM Plugin**: Hybridizes QKD with Post-Quantum Cryptography using the [QKD-KEM Provider](https://github.com/qursa-uc3m/qkd-kem-provider), which depends on the [QKD-ETSI API](https://github.com/qursa-uc3m/qkd-etsi-api).
-
-To test a specific plugin:
-
-1. Set the `BUILD_QKD_KEM` variable in `docker-compose.yml`:
-
-   - `"true"` - Builds QKD-KEM plugin with required dependencies (qkd-etsi-api and qkd-kem-provider)
-   - `"false"` - Builds only the basic QKD plugin
-
-2. Enable the corresponding plugin in `scripts/build_strongswan.sh`:
-
-   - For QKD plugin: `--enable-qkd`
-   - For QKD-KEM plugin: `--enable-qkd-kem`
-
-3. Copy the plugin-specific configuration files:
+Use Linux with IPsec (XFRM), Docker and OpenSSL. The test starts two
+strongSwan peers on an internal network. It uses temporary credentials
+and local key services. No account or physical QKD link is required.
 
 ```bash
-# From config/<plugin_name>/ to:
-alice/           # Client configuration
-bob/            # Server configuration
-strongswan.conf  # Main strongSwan configuration
+docker build --target test -t qkd-test .
+tests/tunnel.sh qkd-test
 ```
 
-*Note*: The provided configuration for the QKD-KEM plugin tests the hybridization of QKD with Kyber768.
+The test checks encrypted traffic before and after an IKE rekey for
+`qkd` and `qkd_mlkem3`. With the key service offline, a new hybrid
+tunnel must fail and both daemons must stay up.
+
+| PROFILE | OpenSSL | qkdkemprovider | ML-KEM |
+| --- | --- | --- | --- |
+| modern (default) | 3.5 | 0.3.0 | OpenSSL default provider |
+| legacy | 3.0 | 0.1.2 | liboqs 0.12.0 |
+
+Both use strongSwan 6.2.0, [plugins 1.1.0](https://github.com/qursa-uc3m/qkd-plugins-strongswan/releases/tag/1.1.0)
+and [wrapper 666ecd4](https://github.com/qursa-uc3m/qkd-etsi-api-c-wrapper/commit/666ecd471284e5e18bf906afbf3e9f67c6aef929).
+Use the same profile and initiation mode on both peers. The raw public
+key format changed in provider 0.2.0. Upgrade both ends together.
+
+ETSI 014 uses a local HTTPS test service. For server initiation add
+`--build-arg QKD_INITIATION_MODE=server`. For ETSI 004 use client
+initiation and the QUBIP simulator.
+
+```bash
+docker build --target test -t qkd-004 --build-arg PROFILE=legacy \
+  --build-arg ETSI_API_VERSION=004 --build-arg QKD_BACKEND=python_client .
+tests/tunnel.sh qkd-004
+```
 
 ## Setup
 
@@ -71,12 +76,6 @@ Before deploying the testing environment, generate the required certificates (ru
 ./scripts/gen_certs.sh
 ```
 
-If you've previously run the containers, you may want to clean your Docker environment to avoid conflicts:
-
-```bash
-sudo docker system prune -a --volumes
-```
-
 ### Selecting the ETSI API Version
 
 The QKD integration supports two different ETSI API specifications:
@@ -99,57 +98,22 @@ To select which API version to use:
 
 ### Using ETSI 004 with QUBIP
 
-For ETSI 004 testing, we use [QUBIP's ETSI-QKD-004 simulation](https://github.com/QUBIP/etsi-qkd-004/tree/ksid_sync) to provide QKD server functionality. This setup is separated into two Docker Compose files for better organization:
-
-1. `docker-compose.yml`: Contains the StrongSwan IPSec setup
-2. `qkd-etsi004.yml`: Contains the QUBIP ETSI 004 servers and key generators
-
-### Starting the ETSI 004 Environment
-
-To quickly start the complete ETSI 004 environment:
+Run `./scripts/start_etsi004.sh` to prepare certificates and fetch
+[QUBIP](https://github.com/QUBIP/etsi-qkd-004/tree/53dfffbf9c03aca1fd8c395d84fbb40681404ef6).
+The Compose file starts both key servers and key generators.
 
 ```bash
-./scripts/start_etsi004.sh
+docker compose -f docker-compose.004.yml up --build -d
 ```
 
-This script:
+### ETSI 014 with QuKayDee
 
-- Creates the necessary ETSI 004 certificate directory
-- Generates certificates for `qkd_server_alice` and `qkd_server_bob`
-- Sets up the proper environment variables
-- Clones the QUBIP ETSI-QKD-004 repository if not already done
-
-### Dockerized Environment
-
-#### Configuration Options
-
-| Variable | Description | Default | Example Values |
-|----------|-------------|---------|---------------|
-| `STRONGSWAN_VERSION` | StrongSwan version | `6.0.0beta6` | `6.0.1`, `master` |
-| `QKD_BACKEND` | QKD backend service | `simulated` | `qukaydee`, `cerberis-xgr`, `python_client` |
-| `ACCOUNT_ID` | QuKayDee account ID | (empty) | Your provider account ID |
-| `ETSI_API_VERSION` | ETSI QKD API version | `014` | `004`, `014` |
-| `BUILD_QKD_ETSI` | Build QKD ETSI API | `true` | `true`, `false` |
-| `BUILD_QKD_KEM` | Build QKD-KEM provider | `true` | `true`, `false` |
-
-#### Building and Launching Containers
-
-Build and launch containers (in this example we use QuKayDee cloud-based QKD network simulator):
+Mount your certificates under `qkd_certs/etsi014` and set your account ID.
+The in-process `simulated` wrapper cannot share keys across containers.
 
 ```bash
-ETSI_API_VERSION=014 QKD_BACKEND=qukaydee ACCOUNT_ID=<your_account_id> docker-compose -f docker-compose.yml build --no-cache && \
-ETSI_API_VERSION=014 QKD_BACKEND=qukaydee ACCOUNT_ID=<your_account_id> docker-compose -f docker-compose.yml up
-```
-
-Replace `<your_account_id>` with your actual QuKayDee account ID. The environment will automatically use the certificates in your `qkd_certs` directory as specified in the configuration script.
-
-[Configuring the QuKayDee environment](/home/javi/Documents/apps/QURSA/qkd-kem-provider/qkd_certs)
-
-or for the ETSI 004 API:
-
-```bash
-ETSI_API_VERSION=004 QKD_BACKEND=python_client docker-compose -f docker-compose.004.yml build --no-cache && \
-ETSI_API_VERSION=004 QKD_BACKEND=python_client docker-compose -f docker-compose.004.yml up
+export ACCOUNT_ID=your_account_id QKD_BACKEND=qukaydee PROFILE=modern
+docker compose up --build -d
 ```
 
 ## Running Tests
@@ -195,9 +159,7 @@ The framework uses a YAML configuration file (`config/shared/benchmark_config.ym
 # QKD-IPSec Benchmark Configuration
 docker:
   build:
-    strongswan_version: "6.0.0beta6"
-    build_qkd_etsi: true
-    build_qkd_kem: true
+    profile: modern
     build: true           # Always rebuild containers
     use_cache: false        # Don't use Docker cache
 
@@ -250,7 +212,6 @@ These conditions can be adjusted using command-line parameters when running the 
 To execute the benchmark test suite with default configuration (recommended) just run the `benchmark.py` script:
 
 ```bash
-docker system prune -a --volumes
 python benchmark.py
 ```
 
@@ -309,7 +270,7 @@ To test different cryptographic proposals:
 1. Stop the running containers:
 
    ```bash
-   docker-compose -f docker-compose.yml down
+   docker compose -f docker-compose.yml down
    ```
 
 2. Edit the shared configuration file:
@@ -331,17 +292,17 @@ To test different cryptographic proposals:
    proposals:
    - aes128-sha256-ecp256    # Traditional elliptic curve
    - aes128-sha256-x25519    # Modern elliptic curve
-   - aes128-sha256-kyber1    # Post-quantum KEM
+   - aes128-sha256-mlkem512    # Post-quantum KEM
    - aes128-sha256-qkd       # Pure QKD
-   - aes128-sha256-qkd_kyber1  # Hybrid QKD+PQC
+   - aes128-sha256-qkd_mlkem1  # Hybrid QKD+PQC
 
    # ESP (Encapsulating Security Payload) proposals
    esp_proposals:
    - aes128-sha256-ecp256
    - aes128-sha256-x25519
-   - aes128-sha256-kyber1
+   - aes128-sha256-mlkem512
    - aes128-sha256-qkd
-   - aes128-sha256-qkd_kyber1
+   - aes128-sha256-qkd_mlkem1
    ```
 
    You can modify the proposals by adding or removing items from these lists. Both Alice and Bob will automatically use the same configuration.

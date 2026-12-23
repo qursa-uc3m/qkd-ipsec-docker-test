@@ -1,0 +1,6 @@
+*
+!scripts
+!scripts/build_*.sh
+!scripts/set_env.sh
+!scripts/add_timing_hooks.py
+!strongswan.conf

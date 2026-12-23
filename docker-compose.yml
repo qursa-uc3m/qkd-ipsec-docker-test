@@ -5,13 +5,10 @@ services:
       dockerfile: Dockerfile
       network: host # this seems required for this to work on my Ubuntu 24.04 but not on my Ubuntu 22.04
       args:
-        BUILD_QKD_ETSI: "true"
-        BUILD_QKD_KEM: "true"
+        PROFILE: ${PROFILE:-modern}
         QKD_BACKEND: ${QKD_BACKEND:-simulated}
-        ACCOUNT_ID: ${ACCOUNT_ID:-}
         ETSI_API_VERSION: ${ETSI_API_VERSION:-014}
         QKD_INITIATION_MODE: ${QKD_INITIATION_MODE:-client}
-        STRONGSWAN_VERSION: ${STRONGSWAN_VERSION:-6.0.0beta6}
     image: strongswan-base:latest
     container_name: strongswan-base
     pull_policy: never
@@ -24,11 +21,10 @@ services:
       - strongswan-base
     cap_add:
       - NET_ADMIN
-      - SYS_ADMIN
-      - SYS_MODULE
     stdin_open: true
     tty: true
     environment:
+      - ACCOUNT_ID=${ACCOUNT_ID:-}
       - ETSI_API_VERSION=${ETSI_API_VERSION:-014}
     volumes:
       - ./bob:/etc/swanctl
@@ -50,11 +46,10 @@ services:
       - strongswan-base
     cap_add:
       - NET_ADMIN
-      - SYS_ADMIN
-      - SYS_MODULE
     stdin_open: true
     tty: true
     environment:
+      - ACCOUNT_ID=${ACCOUNT_ID:-}
       - ETSI_API_VERSION=${ETSI_API_VERSION:-014}
     volumes:
       - ./alice:/etc/swanctl

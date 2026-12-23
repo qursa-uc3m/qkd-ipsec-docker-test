@@ -6,13 +6,10 @@ services:
       dockerfile: Dockerfile
       network: host
       args:
-        BUILD_QKD_ETSI: "true"
-        BUILD_QKD_KEM: "true"
-        QKD_BACKEND: ${QKD_BACKEND:-simulated}
-        ACCOUNT_ID: ${ACCOUNT_ID:-}
+        PROFILE: ${PROFILE:-modern}
+        QKD_BACKEND: ${QKD_BACKEND:-python_client}
         ETSI_API_VERSION: ${ETSI_API_VERSION:-004}
         QKD_INITIATION_MODE: ${QKD_INITIATION_MODE:-client}
-        STRONGSWAN_VERSION: ${STRONGSWAN_VERSION:-6.0.0beta6}
     image: strongswan-base:latest
     container_name: strongswan-base
     pull_policy: never
@@ -27,8 +24,6 @@ services:
       - qkd_server_bob
     cap_add:
       - NET_ADMIN
-      - SYS_ADMIN
-      - SYS_MODULE
     stdin_open: true
     tty: true
     environment:
@@ -68,8 +63,6 @@ services:
       - qkd_server_bob
     cap_add:
       - NET_ADMIN
-      - SYS_ADMIN
-      - SYS_MODULE
     stdin_open: true
     tty: true
     environment:
@@ -117,7 +110,7 @@ services:
       - QOS_MIN_BPS=5000
       - QOS_JITTER=10
       - QOS_PRIORITY=0
-      - QOS_TIMEOUT=5000
+      - QOS_TIMEOUT=60000
       - QOS_TTL=3600
     volumes:
       - ./qkd_certs/etsi004:/certs
@@ -146,7 +139,7 @@ services:
       - QOS_MIN_BPS=5000
       - QOS_JITTER=10
       - QOS_PRIORITY=0
-      - QOS_TIMEOUT=5000
+      - QOS_TIMEOUT=60000
       - QOS_TTL=3600
     volumes:
       - ./qkd_certs/etsi004:/certs

@@ -1,0 +1,34 @@
+name: IPsec tunnels
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  tunnel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [modern, legacy]
+        mode: [client, server]
+        api: ["014", "004"]
+        exclude:
+          - {mode: server, api: "004"}
+    steps:
+      - uses: actions/checkout@v6
+      - run: |
+          docker compose config --quiet
+          docker compose -f docker-compose.004.yml config --quiet
+      - name: Build both plugins
+        run: |
+          docker build --target test -t qkd-test \
+            --build-arg PROFILE=${{ matrix.profile }} \
+            --build-arg QKD_INITIATION_MODE=${{ matrix.mode }} \
+            --build-arg ETSI_API_VERSION=${{ matrix.api }} \
+            --build-arg QKD_BACKEND=${{ matrix.api == '004' && 'python_client' || 'qukaydee' }} .
+      - run: tests/tunnel.sh qkd-test

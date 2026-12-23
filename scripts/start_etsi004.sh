@@ -1,4 +1,5 @@
 #!/bin/bash
+set -eu
 
 # Create necessary directory
 mkdir -p qkd_certs/etsi004
@@ -18,7 +19,7 @@ generate_cert() {
       -out qkd_certs/etsi004/client_cert_${CN}.pem \
       -days 365 -nodes -subj "/CN=$CN"
     # Set permissions
-    chmod 644 qkd_certs/etsi004/*.pem
+    chmod 600 qkd_certs/etsi004/*_key_${CN}.pem
 }
 
 # Ensure we have the certificates for ETSI 004
@@ -42,6 +43,7 @@ export QKD_BACKEND=python_client
 if [ ! -d "etsi-qkd-004" ]; then
     echo "Cloning ETSI QKD 004 repository..."
     git clone https://github.com/QUBIP/etsi-qkd-004.git -b ksid_sync
+    git -C etsi-qkd-004 checkout --detach 53dfffbf9c03aca1fd8c395d84fbb40681404ef6
 fi
 
 echo "ETSI 004 environment is ready!"
